@@ -43,13 +43,18 @@ details[open] summary{border-bottom:1px solid var(--line);background:var(--acbg)
 table{border-collapse:collapse;width:100%;font-size:.9rem;min-width:420px}
 th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
 th{background:var(--acbg)}
+.au{display:flex;align-items:center;gap:10px;margin:10px 0 6px;padding:8px 10px;background:var(--acbg);border:1px solid var(--line);border-radius:10px}
+.au button{margin:0;flex:none;font-weight:700;padding:7px 14px;background:var(--ac);color:var(--bg);border-color:var(--ac);border-radius:20px}
+.au .bar{flex:1;height:8px;background:var(--line);border-radius:4px;cursor:pointer;position:relative;overflow:hidden}
+.au .fill{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--ac)}
+.au .tm{flex:none;font-size:.8rem;color:var(--sub);min-width:84px;text-align:right}
 </style>
 </head>
 <body>
 <main>
 <p class="credit"><b>제작: 전승대 선교사</b><br>이 앱은 1시간 6분짜리 유튜브 영상을 전사 받아서 내용을 파악하기 쉽도록 재가공한 것입니다.</p>
 <h1>그리스도 중심적 설교 요약</h1>
-<p class="lead">장 제목을 누르면 강의의 구체적인 설명이 펼쳐집니다.</p>
+<p class="lead">장 제목을 누르면 강의의 구체적인 설명이 펼쳐지고, ▶ 듣기를 누르면 그 장의 내용을 들을 수 있습니다.</p>
 <button id="tg" type="button">모두 펼치기</button>
 
 <details>
@@ -216,6 +221,41 @@ th{background:var(--acbg)}
 <script>
 (function(){var b=document.getElementById("tg"),d=document.querySelectorAll("details"),o=false;
 b.addEventListener("click",function(){o=!o;d.forEach(function(x){x.open=o});b.textContent=o?"모두 접기":"모두 펼치기"})})();
+</script>
+<script>
+/* 장별 듣기 — 음성 파일 위치와 이름
+   이 html 파일이 있는 폴더 안의 mp3 폴더에 doc01.mp3 … doc10.mp3 가 있다고 보고 연결합니다.
+   폴더 이름을 바꾸시면 아래 "mp3/" 도 같이 바꾸면 됩니다. */
+var AUDIO_DIR = "mp3/";
+(function(){
+  var player = new Audio(), cur = -1, ui = [];
+  player.preload = "none";
+  function fmt(t){ if(!isFinite(t)) return "0:00"; t=Math.floor(t); return Math.floor(t/60)+":"+("0"+t%60).slice(-2); }
+  function reset(k){ if(k<0||!ui[k]) return; ui[k].btn.textContent="▶ 듣기"; ui[k].fill.style.width="0"; ui[k].tm.textContent=""; }
+  document.querySelectorAll("details").forEach(function(d,i){
+    var box=document.createElement("div"); box.className="au";
+    box.innerHTML='<button type="button">▶ 듣기</button><div class="bar"><div class="fill"></div></div><span class="tm"></span>';
+    var u={btn:box.querySelector("button"),bar:box.querySelector(".bar"),fill:box.querySelector(".fill"),tm:box.querySelector(".tm")};
+    ui[i]=u; d.querySelector(".body").insertBefore(box,d.querySelector(".body").firstChild);
+    u.btn.addEventListener("click",function(){
+      if(cur===i){ if(player.paused){player.play();} else {player.pause();} return; }
+      player.pause(); reset(cur); cur=i;
+      player.src=AUDIO_DIR+"doc"+("0"+(i+1)).slice(-2)+".mp3"; u.tm.textContent="불러오는 중…";
+      player.play().catch(function(){});
+    });
+    u.bar.addEventListener("click",function(e){
+      if(cur!==i||!player.duration) return;
+      var r=u.bar.getBoundingClientRect(); player.currentTime=player.duration*(e.clientX-r.left)/r.width;
+    });
+    d.addEventListener("toggle",function(){ if(!d.open&&cur===i){ player.pause(); } });
+  });
+  player.addEventListener("play",function(){ if(ui[cur]) ui[cur].btn.textContent="❚❚ 멈춤"; });
+  player.addEventListener("pause",function(){ if(ui[cur]&&!player.ended) ui[cur].btn.textContent="▶ 이어듣기"; });
+  player.addEventListener("timeupdate",function(){ var u=ui[cur]; if(!u||!player.duration) return;
+    u.fill.style.width=(player.currentTime/player.duration*100)+"%"; u.tm.textContent=fmt(player.currentTime)+" / "+fmt(player.duration); });
+  player.addEventListener("ended",function(){ reset(cur); cur=-1; });
+  player.addEventListener("error",function(){ if(ui[cur]){ ui[cur].btn.textContent="▶ 듣기"; ui[cur].tm.textContent="음성 파일 없음"; } cur=-1; });
+})();
 </script>
 </body>
 </html>
